@@ -18,6 +18,8 @@ drush -y pm:install ajax_loader components big_pipe inline_form_errors \
 drush -y theme:enable bootstrap_italia
 
 printf "\n\n-- Installo Vocabolari, Media gestiti e Configurazione utenti --\n"
+# Gli stili in config/optional devono esistere prima della verifica di bibliotheke.
+drush -y pm:install bootstrap_italia_image_style
 drush -y pm:install bibliotheke
 drush -y pm:install lexika prosopon
 

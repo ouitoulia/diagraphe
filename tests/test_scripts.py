@@ -157,6 +157,18 @@ class ScriptTests(unittest.TestCase):
         self.assertFalse(any(name == 'composer' and args[:1] == ['require'] for name, args in self.commands()))
         self.assertFalse(any('keryx' in args for name, args in self.commands() if name == 'drush'))
 
+    def test_image_styles_install_before_bibliotheke_and_failure_stops_setup(self):
+        script = 'setup_step03__configure_ouitoulia.sh'
+        self.assert_success(self.execute(script, answers=''))
+        commands = self.commands()
+        styles = ['drush', ['-y', 'pm:install', 'bootstrap_italia_image_style']]
+        media = ['drush', ['-y', 'pm:install', 'bibliotheke']]
+        self.assertLess(commands.index(styles), commands.index(media))
+        self.log.unlink()
+        result = self.execute(script, TEST_FAIL='pm:install bootstrap_italia_image_style')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn(media, self.commands())
+
     def test_codebase_setup_drush_constraint_and_failure_propagation(self):
         self.assert_success(self.execute('setup_step01__ouitoulia_codebase.sh'))
         self.assertEqual(self.commands(), [['composer', ['require', 'drush/drush:^13.8', '--no-update']], ['composer', ['install']]])
