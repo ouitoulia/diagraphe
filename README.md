@@ -33,7 +33,8 @@ I vincoli diretti del progetto sono:
 | themethla | `^6` |
 
 Themethla richiede a sua volta bibliotheke `^3`, lexika `^4` e prosopon `^5`.
-Keryx non è una dipendenza del progetto e mantiene un flusso separato.
+Il modulo `keryx` (Albo e Amministrazione trasparente) è facoltativo e non viene
+installato automaticamente.
 
 Per installare il CMS Ouitoulía procedi così, in un ambiente compatibile con Drupal 11:
 
@@ -58,9 +59,6 @@ bash scripts/oituolia_ddev_installer.sh
 
 Eseguirlo dalla cartella in cui creare il nuovo progetto. L'installer richiede
 il nome del progetto e la password amministrativa, poi propone i dati facoltativi.
-Keryx non viene proposto né installato; il suo percorso di installazione e
-aggiornamento resta separato. Gli script di configurazione e migrazione generali
-si fermano se Keryx risulta già installato o presente nei pacchetti Composer.
 
 ## Aggiornamento
 
@@ -69,7 +67,6 @@ si fermano se Keryx risulta già installato o presente nei pacchetti Composer.
 Provare il passaggio su una copia di test, con backup di database, file e
 configurazione. Eseguire i comandi dalla radice del progetto, nell'ambiente PHP
 del sito; con DDEV si possono usare i prefissi `ddev composer` e `ddev drush`.
-Questa procedura riguarda il flusso base senza Keryx installato.
 
 1. Preparare i vincoli del core senza aggiornare subito i pacchetti:
 
@@ -157,8 +154,7 @@ Con DDEV:
 ddev exec sh scripts/utility__upgrade_dev_env.sh
 ```
 
-Lo script esclude Keryx e interrompe il processo prima delle modifiche se lo trova
-abilitato in Drupal o presente nei pacchetti Composer. Aggiorna anche la libreria
+Lo script aggiorna anche la libreria
 `ouitoulia/skenografia-dist` alla major 3, senza disinstallare il framework Migrate.
 
 ### Verifica degli script
