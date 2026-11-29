@@ -169,6 +169,31 @@ class ScriptTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn(media, self.commands())
 
+    def test_themethla_prerequisites_install_before_module(self):
+        self.assert_success(self.execute('setup_step03__configure_ouitoulia.sh', answers=''))
+        commands = self.commands()
+        target = commands.index(['drush', ['-y', 'pm:install', 'themethla']])
+        prerequisites = next(i for i, (name, args) in enumerate(commands)
+                             if name == 'drush' and 'bootstrap_italia_paragraph' in args)
+        expected = ['bootstrap_italia_paragraph_' + kind for kind in
+                    ['accordion', 'attachments', 'callout', 'carousel', 'citation',
+                     'gallery', 'hero', 'map', 'node_reference', 'section', 'timeline']]
+        expected += ['bootstrap_italia_views_carousel', 'bootstrap_italia_text_editor2']
+        self.assertTrue(set(expected).issubset(commands[prerequisites][1]))
+        body = next(i for i, (name, args) in enumerate(commands)
+                    if name == 'drush' and args[:1] == ['php:eval'])
+        self.assertLess(prerequisites, body)
+        self.assertLess(commands.index(['drush', ['-y', 'pm:install', 'node', 'text']]), body)
+        self.assertLess(body, target)
+
+    def test_themethla_prerequisite_failure_stops_installation(self):
+        for failure in ['pm:install bootstrap_italia_paragraph', 'drush php:eval']:
+            with self.subTest(failure=failure):
+                self.log.unlink(missing_ok=True)
+                result = self.execute('setup_step03__configure_ouitoulia.sh', TEST_FAIL=failure)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn(['drush', ['-y', 'pm:install', 'themethla']], self.commands())
+
     def test_codebase_setup_drush_constraint_and_failure_propagation(self):
         self.assert_success(self.execute('setup_step01__ouitoulia_codebase.sh'))
         self.assertEqual(self.commands(), [['composer', ['require', 'drush/drush:^13.8', '--no-update']], ['composer', ['install']]])

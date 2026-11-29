@@ -24,6 +24,29 @@ drush -y pm:install bibliotheke
 drush -y pm:install lexika prosopon
 
 printf "\n\n-- Installo i campi usati dalle entità Node --------------------\n"
+# I tipi Paragraph e gli storage opzionali devono precedere themethla.
+drush -y pm:install bootstrap_italia_paragraph \
+          bootstrap_italia_paragraph_accordion bootstrap_italia_paragraph_attachments \
+          bootstrap_italia_paragraph_callout bootstrap_italia_paragraph_carousel \
+          bootstrap_italia_paragraph_citation bootstrap_italia_paragraph_gallery \
+          bootstrap_italia_paragraph_hero bootstrap_italia_paragraph_map \
+          bootstrap_italia_paragraph_node_reference bootstrap_italia_paragraph_section \
+          bootstrap_italia_paragraph_timeline bootstrap_italia_views_carousel \
+          bootstrap_italia_text_editor2
+
+# Il profilo minimal non crea node.body; non sovrascrivere uno storage esistente.
+drush -y pm:install node text
+drush php:eval '
+  if (!\Drupal\field\Entity\FieldStorageConfig::load("node.body")) {
+    $path = DRUPAL_ROOT . "/" . \Drupal::service("extension.list.module")->getPath("themethla") . "/config/optional";
+    $source = new \Drupal\Core\Config\FileStorage($path);
+    $definition = $source->read("field.storage.node.body");
+    if ($definition === FALSE) {
+      throw new \RuntimeException("Definizione field.storage.node.body di themethla non trovata.");
+    }
+    \Drupal\field\Entity\FieldStorageConfig::create($definition)->save();
+  }
+'
 drush -y pm:install themethla
 
 printf "\n\n-- Installo il sub-theme ---------------------------------------\n"
