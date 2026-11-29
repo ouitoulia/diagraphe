@@ -35,6 +35,7 @@ cd "$composer_dir"
 
 drupal_version=$(drush status --field=drupal-version)
 case "$drupal_version" in
+  *-*) printf 'Lo script richiede un core stabile; versione rilevata: %s. Pianificare separatamente il riallineamento dalle versioni dev o prerelease.\n' "$drupal_version" >&2; exit 1 ;;
   10.6.*|11.4.*) ;;
   *) printf 'Questo script supporta Drupal 10.6 e 11.4; versione rilevata: %s\n' "$drupal_version" >&2; exit 1 ;;
 esac
@@ -57,9 +58,9 @@ read -r user_input
 
 printf '\n\n-- Preparo i vincoli Drupal 11.4 e le nuove major Ouitoulía --\n'
 composer require \
-  'drupal/core-composer-scaffold:11.4.*' \
-  'drupal/core-project-message:11.4.*' \
-  'drupal/core-recommended:11.4.*' \
+  'drupal/core-composer-scaffold:11.4.*@stable' \
+  'drupal/core-project-message:11.4.*@stable' \
+  'drupal/core-recommended:11.4.*@stable' \
   --no-update
 composer require \
   'drush/drush:^13.8' \
@@ -71,7 +72,7 @@ composer require \
   'ouitoulia/themethla:^6' \
   --no-update
 if php -r '$p = json_decode(file_get_contents("composer.json"), true, 512, JSON_THROW_ON_ERROR); exit(isset($p["require-dev"]["drupal/core-dev"]) ? 0 : 1);'; then
-  composer require --dev 'drupal/core-dev:11.4.*' --no-update
+  composer require --dev 'drupal/core-dev:11.4.*@stable' --no-update
 fi
 
 printf '\n\n-- Aggiorno il software e le librerie del tema --\n'

@@ -18,7 +18,7 @@ Una versione demo di test è disponibile a questo indirizzo: https://test.icmarv
 
 ## Installazione
 
-Il branch `11.4.x` installa Drupal `11.4.*` e le major dei componenti Ouitoulía
+Il branch `11.4.x` installa le versioni stabili di Drupal `11.4.*` e le major dei componenti Ouitoulía
 dedicate a Drupal 11. La linea Drupal 10 rimane nel branch `10.6.x`.
 
 I vincoli diretti del progetto sono:
@@ -68,13 +68,15 @@ Provare il passaggio su una copia di test, con backup di database, file e
 configurazione. Eseguire i comandi dalla radice del progetto, nell'ambiente PHP
 del sito; con DDEV si possono usare i prefissi `ddev composer` e `ddev drush`.
 
-1. Preparare i vincoli del core senza aggiornare subito i pacchetti:
+1. Preparare i vincoli del core senza aggiornare subito i pacchetti.
+   Il suffisso `@stable` esclude le versioni di sviluppo, beta e RC del core,
+   anche se il progetto ammette dipendenze con stabilità inferiore:
 
 ```bash
 composer require \
-  'drupal/core-composer-scaffold:11.4.*' \
-  'drupal/core-project-message:11.4.*' \
-  'drupal/core-recommended:11.4.*' \
+  'drupal/core-composer-scaffold:11.4.*@stable' \
+  'drupal/core-project-message:11.4.*@stable' \
+  'drupal/core-recommended:11.4.*@stable' \
   --no-update
 ```
 
@@ -94,7 +96,7 @@ composer require \
 3. Se il progetto richiede `drupal/core-dev`, aggiornare anche quel vincolo:
 
 ```bash
-composer require --dev 'drupal/core-dev:11.4.*' --no-update
+composer require --dev 'drupal/core-dev:11.4.*@stable' --no-update
 ```
 
 4. Risolvere insieme i nuovi requisiti aggiornando tutti i pacchetti:
@@ -110,7 +112,18 @@ La sequenza `composer require ... --no-update` seguita da `composer update -W`
 Sunchronizo 4 richiede già `drupal/migrate_file:^3.0@alpha`: non occorre aggiungerlo
 come requisito diretto del progetto.
 
-5. Aggiornare il database, ricostruire le cache e verificare il sito:
+5. Aggiornare gli asset del tema dopo aver installato la nuova major di
+   skenografia:
+
+```bash
+composer require 'ouitoulia/skenografia-dist:^3' -W
+```
+
+Il primo aggiornamento scarica anche il nuovo `composer.libraries.json` del tema.
+Questo secondo passaggio usa il repository aggiornato dell'archivio dist, evitando
+di mantenere gli asset della precedente major.
+
+6. Aggiornare il database, ricostruire le cache e verificare il sito:
 
 ```bash
 drush updb -y
@@ -127,7 +140,8 @@ drush cex -y
 
 ### Aggiornamenti successivi della linea Drupal 11.4
 
-I vincoli `11.4.*` mantengono il core nella linea 11.4; i vincoli `^` dei
+I vincoli `11.4.*@stable` mantengono il core sulle release stabili della linea 11.4;
+i vincoli `^` dei
 componenti Ouitoulía mantengono ciascuno nella propria major Drupal 11.
 
 ```bash
@@ -140,9 +154,12 @@ drush cr
 
 Lo [script di aggiornamento](scripts/utility__upgrade_dev_env.sh) applica i vincoli
 di questa linea, aggiorna software, database, configurazioni e dati. Supporta
-installazioni Drupal `10.6.*` e `11.4.*`, con PHP 8.3 o successivo; richiede la
+installazioni stabili Drupal `10.6.*` e `11.4.*`, con PHP 8.3 o successivo; richiede la
 conferma interattiva prima di modificare il progetto. Non è una procedura di
 aggiornamento per la produzione.
+
+Se il core installato è una versione dev o prerelease, lo script si ferma:
+il riallineamento a una stabile deve essere pianificato separatamente.
 
 ```bash
 sh scripts/utility__upgrade_dev_env.sh

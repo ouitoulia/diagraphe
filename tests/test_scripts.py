@@ -89,9 +89,11 @@ class ScriptTests(unittest.TestCase):
         commands = self.commands()
         composer = [args for name, args in commands if name == 'composer']
         update = next(i for i, args in enumerate(composer) if args and args[0] == 'update')
-        required = ['drupal/core-recommended:11.4.*', 'ouitoulia/themethla:^6',
+        required = ['drupal/core-composer-scaffold:11.4.*@stable',
+                    'drupal/core-project-message:11.4.*@stable',
+                    'drupal/core-recommended:11.4.*@stable', 'ouitoulia/themethla:^6',
                     'ouitoulia/prosis:^3', 'ouitoulia/exesti:^3', 'ouitoulia/skenografia:^3',
-                    'ouitoulia/sunchronizo:^4', 'ouitoulia/anazetesis:^3', 'drupal/core-dev:11.4.*']
+                    'ouitoulia/sunchronizo:^4', 'ouitoulia/anazetesis:^3', 'drupal/core-dev:11.4.*@stable']
         for package in required:
             self.assertTrue(any(package in args and '--no-update' in args for args in composer[:update]), package)
         self.assertIn(['require', 'ouitoulia/skenografia-dist:^3', '-W', '--no-cache'], composer)
@@ -101,7 +103,7 @@ class ScriptTests(unittest.TestCase):
 
     def test_upgrade_accepts_existing_drupal_11_without_core_dev(self):
         self.assert_success(self.execute('utility__upgrade_dev_env.sh', TEST_DRUPAL='11.4.14', TEST_CORE_DEV='0'))
-        self.assertFalse(any('drupal/core-dev:11.4.*' in args for name, args in self.commands()))
+        self.assertFalse(any('drupal/core-dev:11.4.*@stable' in args for name, args in self.commands()))
 
     def test_upgrade_preserves_enabled_migration_modules(self):
         self.assert_success(self.execute('utility__upgrade_dev_env.sh'))
@@ -114,6 +116,7 @@ class ScriptTests(unittest.TestCase):
 
     def test_upgrade_guards_fail_before_changes(self):
         scenarios = [dict(TEST_DRUPAL='10.5.9'), dict(TEST_DRUPAL='12.0.0'),
+                     dict(TEST_DRUPAL='11.4.15-dev'), dict(TEST_DRUPAL='11.4.15-RC1'),
                      dict(TEST_OLD_PHP='1'), dict(TEST_ENABLED='node\nkeryx'),
                      dict(TEST_KERYX_PACKAGE='1')]
         for scenario in scenarios:
