@@ -194,6 +194,20 @@ class ScriptTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertNotIn(['drush', ['-y', 'pm:install', 'themethla']], self.commands())
 
+    def test_search_view_modes_prepare_before_anazetesis(self):
+        self.assert_success(self.execute('setup_step03__configure_ouitoulia.sh', answers=''))
+        commands = self.commands()
+        preparation = next(i for i, (name, args) in enumerate(commands)
+                           if name == 'drush' and args[:1] == ['php:eval']
+                           and 'node.search_index' in args[1] and 'node.search_result' in args[1])
+        self.assertLess(commands.index(['drush', ['-y', 'pm:install', 'themethla']]), preparation)
+        self.assertLess(preparation, commands.index(['drush', ['-y', 'pm:install', 'anazetesis']]))
+
+    def test_search_view_mode_preparation_failure_stops_anazetesis(self):
+        result = self.execute('setup_step03__configure_ouitoulia.sh', TEST_FAIL='node.search_index')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn(['drush', ['-y', 'pm:install', 'anazetesis']], self.commands())
+
     def test_codebase_setup_drush_constraint_and_failure_propagation(self):
         self.assert_success(self.execute('setup_step01__ouitoulia_codebase.sh'))
         self.assertEqual(self.commands(), [['composer', ['require', 'drush/drush:^13.8', '--no-update']], ['composer', ['install']]])

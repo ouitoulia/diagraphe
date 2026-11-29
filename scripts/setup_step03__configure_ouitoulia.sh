@@ -71,6 +71,21 @@ drush -y pm:install prosis exesti
 drush -y config:import --partial --source="$(drush drupal:directory)/modules/contrib/prosis/config/update/"
 
 printf "\n\n-- Installo il modulo di ricerca -------------------------------\n"
+# I display obbligatori richiedono i view mode presenti in config/optional.
+drush php:eval '
+  $path = DRUPAL_ROOT . "/" . \Drupal::service("extension.list.module")->getPath("anazetesis") . "/config/optional";
+  $source = new \Drupal\Core\Config\FileStorage($path);
+  foreach (["node.search_index", "node.search_result"] as $id) {
+    if (!\Drupal\Core\Entity\Entity\EntityViewMode::load($id)) {
+      $name = "core.entity_view_mode." . $id;
+      $definition = $source->read($name);
+      if ($definition === FALSE) {
+        throw new \RuntimeException("Definizione " . $name . " di anazetesis non trovata.");
+      }
+      \Drupal\Core\Entity\Entity\EntityViewMode::create($definition)->save();
+    }
+  }
+'
 drush -y pm:install anazetesis
 
 printf "\n\n-- Keryx è escluso: installazione e aggiornamenti sono separati. --\n"
