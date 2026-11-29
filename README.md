@@ -33,8 +33,6 @@ I vincoli diretti del progetto sono:
 | themethla | `^6` |
 
 Themethla richiede a sua volta bibliotheke `^3`, lexika `^4` e prosopon `^5`.
-Il modulo `keryx` (Albo e Amministrazione trasparente) è facoltativo e non viene
-installato automaticamente.
 
 Per installare il CMS Ouitoulía procedi così, in un ambiente compatibile con Drupal 11:
 
@@ -59,6 +57,16 @@ bash scripts/oituolia_ddev_installer.sh
 
 Eseguirlo dalla cartella in cui creare il nuovo progetto. L'installer richiede
 il nome del progetto e la password amministrativa, poi propone i dati facoltativi.
+
+Il modulo `keryx` (Albo e Amministrazione trasparente) è facoltativo e non viene
+installato automaticamente. Dopo aver completato l'installazione generale e
+l'importazione dei dati, si può installare separatamente la versione per Drupal 11:
+
+```bash
+composer require 'ouitoulia/keryx:^2'
+drush en keryx -y
+drush cr
+```
 
 ## Aggiornamento
 
