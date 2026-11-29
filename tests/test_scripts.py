@@ -1,0 +1,190 @@
+"""Exercise installer/update workflows with command doubles, without touching a site."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+REPO = Path(__file__).resolve().parents[1]
+FAKE = r'''#!/usr/bin/env python3
+import json, os, pathlib, sys
+name = pathlib.Path(sys.argv[0]).name
+args = sys.argv[1:]
+with open(os.environ['TEST_LOG'], 'a') as stream:
+    stream.write(json.dumps([name, args]) + '\n')
+failure = os.environ.get('TEST_FAIL', '')
+if failure and failure in name + ' ' + ' '.join(args):
+    sys.exit(17)
+if name == 'openssl':
+    print('ABCDEabc')
+elif name == 'php':
+    if 'version_compare' in ' '.join(args):
+        sys.exit(int(os.environ.get('TEST_OLD_PHP', '0')))
+    sys.exit(0 if os.environ.get('TEST_CORE_DEV', '1') == '1' else 1)
+elif name == 'composer':
+    if args[:2] == ['show', 'ouitoulia/keryx']:
+        sys.exit(0 if os.environ.get('TEST_KERYX_PACKAGE') == '1' else 1)
+elif name == 'drush':
+    if args == ['status', '--field=root'] or args == ['drupal:directory']:
+        print(os.environ['TEST_WEB'])
+    elif args == ['status', '--field=drupal-version']:
+        print(os.environ.get('TEST_DRUPAL', '10.6.23'))
+    elif args and args[0] == 'pm:list':
+        print(os.environ.get('TEST_ENABLED', 'config\nsunchronizo\nnode'))
+elif name == 'ddev':
+    if args and args[0] == 'list':
+        pass
+    elif args[:2] == ['composer', 'create']:
+        project = pathlib.Path.cwd()
+        (project / 'web').mkdir(exist_ok=True)
+        (project / 'scripts').mkdir(exist_ok=True)
+'''
+
+
+class ScriptTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='diagraphe-script-test-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.project = self.root / 'project with spaces'
+        self.project.mkdir()
+        shutil.copytree(REPO / 'scripts', self.project / 'scripts')
+        (self.project / 'composer.json').write_text('{"require-dev":{"drupal/core-dev":"^10.6"}}')
+        self.bin = self.root / 'bin'
+        self.bin.mkdir()
+        for name in ['composer', 'drush', 'php', 'openssl', 'ddev', 'tput']:
+            path = self.bin / name
+            path.write_text(FAKE)
+            path.chmod(0o755)
+        self.log = self.root / 'commands.jsonl'
+        self.env = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ['PATH'],
+                        TEST_LOG=str(self.log), TEST_WEB=str(self.project / 'web'))
+        for module in ['lexika', 'bibliotheke', 'prosopon', 'themethla', 'exesti', 'sunchronizo', 'prosis', 'anazetesis']:
+            for kind in ['install', 'update', 'optional']:
+                folder = self.project / 'web/modules/contrib' / module / 'config' / kind
+                folder.mkdir(parents=True)
+                (folder / 'example.yml').write_text('id: example\n')
+        for kind in ['install', 'update']:
+            folder = self.project / 'web/themes/contrib/skenografia/config' / kind
+            folder.mkdir(parents=True)
+            (folder / 'example.yml').write_text('id: example\n')
+
+    def execute(self, script, *args, answers=None, **env):
+        interpreter = 'bash' if script == 'oituolia_ddev_installer.sh' else 'sh'
+        return subprocess.run([interpreter, str(self.project / 'scripts' / script), *args],
+                              cwd=self.project, env=dict(self.env, **env),
+                              input=answers if answers is not None else 'ABCDE\n' + 'no\n' * 20,
+                              text=True, capture_output=True, timeout=15)
+
+    def commands(self):
+        return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
+
+    def assert_success(self, result):
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_upgrade_prepares_all_constraints_before_update(self):
+        self.assert_success(self.execute('utility__upgrade_dev_env.sh'))
+        commands = self.commands()
+        composer = [args for name, args in commands if name == 'composer']
+        update = next(i for i, args in enumerate(composer) if args and args[0] == 'update')
+        required = ['drupal/core-recommended:11.4.*', 'ouitoulia/themethla:^6',
+                    'ouitoulia/prosis:^3', 'ouitoulia/exesti:^3', 'ouitoulia/skenografia:^3',
+                    'ouitoulia/sunchronizo:^4', 'ouitoulia/anazetesis:^3', 'drupal/core-dev:11.4.*']
+        for package in required:
+            self.assertTrue(any(package in args and '--no-update' in args for args in composer[:update]), package)
+        self.assertIn(['require', 'ouitoulia/skenografia-dist:^3', '-W', '--no-cache'], composer)
+        self.assertFalse(any('migrate' in args and 'pm:uninstall' in args for name, args in commands))
+        self.assertFalse(any('demo' in args or '--all' in args for name, args in commands if name == 'drush' and 'migrate:import' in args))
+        self.assertFalse(any('keryx' in arg for name, args in commands for arg in args if not (name == 'composer' and args[:1] == ['show'])))
+
+    def test_upgrade_accepts_existing_drupal_11_without_core_dev(self):
+        self.assert_success(self.execute('utility__upgrade_dev_env.sh', TEST_DRUPAL='11.4.14', TEST_CORE_DEV='0'))
+        self.assertFalse(any('drupal/core-dev:11.4.*' in args for name, args in self.commands()))
+
+    def test_upgrade_preserves_enabled_migration_modules(self):
+        self.assert_success(self.execute('utility__upgrade_dev_env.sh'))
+        self.assertFalse(any('pm:uninstall' in args for name, args in self.commands()))
+
+    def test_upgrade_only_removes_modules_it_enabled(self):
+        self.assert_success(self.execute('utility__upgrade_dev_env.sh', TEST_ENABLED='node'))
+        uninstall = [args for name, args in self.commands() if 'pm:uninstall' in args]
+        self.assertEqual(uninstall, [['-y', 'pm:uninstall', 'config'], ['-y', 'pm:uninstall', 'sunchronizo']])
+
+    def test_upgrade_guards_fail_before_changes(self):
+        scenarios = [dict(TEST_DRUPAL='10.5.9'), dict(TEST_DRUPAL='12.0.0'),
+                     dict(TEST_OLD_PHP='1'), dict(TEST_ENABLED='node\nkeryx'),
+                     dict(TEST_KERYX_PACKAGE='1')]
+        for scenario in scenarios:
+            with self.subTest(scenario=scenario):
+                self.log.unlink(missing_ok=True)
+                result = self.execute('utility__upgrade_dev_env.sh', **scenario)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(any(name == 'composer' and args[0] in ['require', 'update'] for name, args in self.commands()))
+                self.assertFalse(any(name == 'drush' and any(x in args for x in ['updb', 'pm:install', 'config:import', 'migrate:import']) for name, args in self.commands()))
+
+    def test_upgrade_cancel_and_composer_failure_stop(self):
+        result = self.execute('utility__upgrade_dev_env.sh', answers='wrong\n')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any(name == 'composer' and args[0] == 'require' for name, args in self.commands()))
+        self.log.unlink()
+        result = self.execute('utility__upgrade_dev_env.sh', TEST_FAIL='composer update')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any(name == 'drush' and 'updb' in args for name, args in self.commands()))
+
+    def test_optional_import_uses_supplied_list_without_eval(self):
+        result = self.execute('setup_step04__import_optional_data.sh', 'menu_opzionali taxonomy_materie_primaria', answers='yes\nyes\n')
+        self.assert_success(result)
+        migrations = [args for name, args in self.commands() if name == 'drush' and 'migrate:import' in args]
+        self.assertEqual(migrations, [['migrate:import', '--update', 'menu_opzionali', '--execute-dependencies'],
+                                     ['migrate:import', '--update', 'taxonomy_materie_primaria', '--execute-dependencies']])
+
+    def test_setup_scripts_refuse_keryx_without_modifications(self):
+        for script in ['setup_step03__configure_ouitoulia.sh', 'setup_step04__import_optional_data.sh']:
+            for scenario in [dict(TEST_ENABLED='node\nkeryx'), dict(TEST_KERYX_PACKAGE='1')]:
+                with self.subTest(script=script, scenario=scenario):
+                    self.log.unlink(missing_ok=True)
+                    result = self.execute(script, **scenario)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(any(name == 'drush' and ('pm:install' in args or 'migrate:import' in args) for name, args in self.commands()))
+
+    def test_initial_setup_never_installs_keryx(self):
+        self.assert_success(self.execute('setup_step03__configure_ouitoulia.sh', answers=''))
+        self.assertFalse(any(name == 'composer' and args[:1] == ['require'] for name, args in self.commands()))
+        self.assertFalse(any('keryx' in args for name, args in self.commands() if name == 'drush'))
+
+    def test_codebase_setup_drush_constraint_and_failure_propagation(self):
+        self.assert_success(self.execute('setup_step01__ouitoulia_codebase.sh'))
+        self.assertEqual(self.commands(), [['composer', ['require', 'drush/drush:^13.8', '--no-update']], ['composer', ['install']]])
+        self.log.unlink()
+        result = self.execute('setup_step01__ouitoulia_codebase.sh', TEST_FAIL='composer require')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(self.commands()), 1)
+
+    def test_drupal_setup_preserves_password_as_one_argument_and_stops(self):
+        password = 'a long password with spaces'
+        self.assert_success(self.execute('setup_step02__configure_drupal.sh', password))
+        self.assertIn('--account-pass=' + password, self.commands()[0][1])
+        self.log.unlink()
+        result = self.execute('setup_step02__configure_drupal.sh', password, TEST_FAIL='drush -y site:install')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(self.commands()), 1)
+
+    def test_ddev_installer_uses_new_branch_and_correct_project_type(self):
+        result = self.execute('oituolia_ddev_installer.sh', answers='test-school\nlongpassword123\n')
+        self.assert_success(result)
+        calls = [args for name, args in self.commands() if name == 'ddev']
+        self.assertIn(['config', '--project-type=drupal11', '--php-version=8.4', '--docroot=web'], calls)
+        self.assertTrue(any(args[:2] == ['composer', 'create'] and 'ouitoulia/diagraphe:11.4.x-dev' in args for args in calls))
+        self.assertTrue(any('setup_step03__configure_ouitoulia.sh' in ' '.join(args) for args in calls))
+        self.assertTrue(any('setup_step04__import_optional_data.sh' in ' '.join(args) for args in calls))
+
+    def test_ddev_start_failure_stops_before_installing(self):
+        result = self.execute('oituolia_ddev_installer.sh', answers='test-school\nlongpassword123\n', TEST_FAIL='ddev start')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any(name == 'ddev' and args[:2] == ['composer', 'create'] for name, args in self.commands()))
+
+
+if __name__ == '__main__':
+    unittest.main()

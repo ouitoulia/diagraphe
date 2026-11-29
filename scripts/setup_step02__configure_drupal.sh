@@ -5,8 +5,10 @@
 # If you run the script without parameters it will generate a random password.
 # Use `drush uli` to get an access token.
 
+set -e
+
 printf "\n\n-- Installo Ouitoulía ------------------------------------------\n"
-drush -y site:install minimal --locale=it --account-pass=${1}
+drush -y site:install minimal --locale=it "--account-pass=${1:-}"
 
 printf "\n\n-- Localizzazione in Italiano ----------------------------------\n"
 drush -y config:set system.date country.default IT

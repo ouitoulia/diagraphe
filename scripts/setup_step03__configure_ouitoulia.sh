@@ -3,6 +3,15 @@
 # This script performs the initial configuration of Ouitoulía.
 # Run this script in the location where your composer.json is.
 
+set -e
+
+# Keryx segue una procedura separata, non compatibile con questo flusso base.
+enabled_modules=$(drush pm:list --type=module --status=enabled --field=name)
+if printf '%s\n' "$enabled_modules" | grep -qx keryx || composer show ouitoulia/keryx >/dev/null 2>&1; then
+  printf 'Keryx è presente: interrompo la configurazione generale. Gestirlo separatamente.\n' >&2
+  exit 1
+fi
+
 printf "\n\n-- Installo il tema base ---------------------------------------\n"
 drush -y pm:install ajax_loader components big_pipe inline_form_errors \
           responsive_image easy_breadcrumb menu_link_attributes pathauto twig_tweak
@@ -39,19 +48,6 @@ drush -y config:import --partial --source="$(drush drupal:directory)/modules/con
 printf "\n\n-- Installo il modulo di ricerca -------------------------------\n"
 drush -y pm:install anazetesis
 
-printf "\n\n-- Amministrazione trasparente ed Albo -------------------------\n"
-printf "\nVuoi installare Albo e Amministrazione trasparente? [si/no] (no): "
-read -r installa_at_ed_albo
-installa_at_ed_albo=${installa_at_ed_albo:-no}
-
-case $installa_at_ed_albo in
-  si|yes|s|y)
-    composer require ouitoulia/keryx
-    drush pm:install keryx
-    drush -y config:import --partial --source="$(drush drupal:directory)/modules/contrib/keryx/config/update/"
-    drush migrate:import amministrazione_trasparente_obblighi --execute-dependencies
-    drush migrate:import amministrazione_trasparente_categorie --execute-dependencies
-  ;;
-esac
+printf "\n\n-- Keryx è escluso: installazione e aggiornamenti sono separati. --\n"
 
 drush -y pm:uninstall config

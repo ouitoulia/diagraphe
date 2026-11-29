@@ -15,138 +15,124 @@
 #
 ################################################################################
 
-random_string=$(openssl rand -base64 6 | tr -dc 'a-zA-Z0-9' | head -c 5)
+# Linea Drupal 11.4: aggiornamento da Drupal 10.6 oppure della linea 11.4.
+set -eu
 
-printf "\n\nLa stringa da ricopiare: %s\n" "$random_string"
-printf "\nSei sicuro di voler eseguire lo script? Inserisci la stringa mostrata sopra per confermare: "
-read -r user_input
+for tool in composer drush php; do
+  command -v "$tool" >/dev/null 2>&1 || { printf 'Comando necessario non disponibile: %s\n' "$tool" >&2; exit 1; }
+done
 
-if [ "$user_input" = "$random_string" ]; then
-    printf "Conferma ricevuta. Procedo all'aggiornamento...\n\n"
-else
-    printf "La stringa non corrisponde. Non faccio nulla ed esco."
-    exit 1
-fi
+php -r 'exit(version_compare(PHP_VERSION, "8.3.0", ">=") ? 0 : 1);' || {
+  printf 'Drupal 11 richiede PHP 8.3 o successivo.\n' >&2
+  exit 1
+}
 
-# Salvo alcuni percorsi
-drupal_dir=$(drush drupal:directory)
-composer_dir=$(dirname "$drupal_dir")
 current_path=$(pwd)
+drupal_dir=$(drush status --field=root)
+composer_dir=$(dirname "$drupal_dir")
+cd "$composer_dir"
+[ -f composer.json ] || { printf 'composer.json non trovato.\n' >&2; exit 1; }
 
-# Salvo lo stato dei moduli necessari all'aggiornamento
-stato_config=$(drush pm:list --format=csv | grep "(config)" | awk -F ',' '{print $(NF-1)}')
-stato_sunchronizo=$(drush pm:list --format=csv | grep "(sunchronizo)" | awk -F ',' '{print $(NF-1)}')
-stato_keryx=$(drush pm:list --format=csv | grep "(keryx)" | awk -F ',' '{print $(NF-1)}')
+drupal_version=$(drush status --field=drupal-version)
+case "$drupal_version" in
+  10.6.*|11.4.*) ;;
+  *) printf 'Questo script supporta Drupal 10.6 e 11.4; versione rilevata: %s\n' "$drupal_version" >&2; exit 1 ;;
+esac
 
-printf "\n\n-- Mi sposto nella cartella dove si trova composer.json ----------"
-
-cd "$composer_dir" || exit 1
-
-# Check sulla versione di drupal
-# formato major.minor.patch
-drupal_version=$(composer show drupal/recommended-project | grep 'versions :' | awk '{print $NF}')
-
-# formato major.minor
-drupal_version_minor=$(echo "$drupal_version" | awk -F. '{print $1"."$2}')
-
-if [ "$drupal_version_minor" != "10.3" ]; then
-  echo "Questo script funziona solo con drupal 10.3 stai usando $drupal_version_minor"
+enabled_modules=$(drush pm:list --type=module --status=enabled --field=name)
+if printf '%s\n' "$enabled_modules" | grep -qx keryx || composer show ouitoulia/keryx >/dev/null 2>&1; then
+  printf 'Keryx è presente: aggiornamento generale bloccato. Gestirlo separatamente.\n' >&2
   exit 1
 fi
+stato_config=disabled
+stato_sunchronizo=disabled
+if printf '%s\n' "$enabled_modules" | grep -qx config; then stato_config=enabled; fi
+if printf '%s\n' "$enabled_modules" | grep -qx sunchronizo; then stato_sunchronizo=enabled; fi
 
-printf "\n\nAggiorno il software\n"
+random_string=$(openssl rand -base64 6 | tr -dc 'a-zA-Z0-9' | head -c 5)
+printf '\n\nLa stringa da ricopiare: %s\n' "$random_string"
+printf '\nSei sicuro di voler eseguire lo script? Inserisci la stringa mostrata sopra per confermare: '
+read -r user_input
+[ "$user_input" = "$random_string" ] || { printf 'La stringa non corrisponde. Non faccio nulla ed esco.\n'; exit 1; }
+
+printf '\n\n-- Preparo i vincoli Drupal 11.4 e le nuove major Ouitoulía --\n'
+composer require \
+  'drupal/core-composer-scaffold:11.4.*' \
+  'drupal/core-project-message:11.4.*' \
+  'drupal/core-recommended:11.4.*' \
+  --no-update
+composer require \
+  'drush/drush:^13.8' \
+  'ouitoulia/anazetesis:^3' \
+  'ouitoulia/exesti:^3' \
+  'ouitoulia/prosis:^3' \
+  'ouitoulia/skenografia:^3' \
+  'ouitoulia/sunchronizo:^4' \
+  'ouitoulia/themethla:^6' \
+  --no-update
+if php -r '$p = json_decode(file_get_contents("composer.json"), true, 512, JSON_THROW_ON_ERROR); exit(isset($p["require-dev"]["drupal/core-dev"]) ? 0 : 1);'; then
+  composer require --dev 'drupal/core-dev:11.4.*' --no-update
+fi
+
+printf '\n\n-- Aggiorno il software e le librerie del tema --\n'
 composer update -W --no-cache
+# Il primo passaggio aggiorna anche composer.libraries.json del tema.
+# Il secondo legge il nuovo repository del pacchetto dist dalla versione 3.x.
+composer require 'ouitoulia/skenografia-dist:^3' -W --no-cache
+
 drush -y updb
 drush cr
 
-# Check sui moduli Ouitoulía
-# Estrae la versione corrente di ouitoulia/themethla
-themethla_version=$(composer show ouitoulia/themethla | grep 'versions :' | awk '{print $NF}' | awk -F. '{print $1}')
+# Le directory optional/update non sono presenti in tutti i moduli.
+import_config_dir() {
+  if [ -d "$1" ] && [ -n "$(find "$1" -maxdepth 1 -type f -name '*.yml' -print -quit)" ]; then
+    drush -y config:import --partial --source="$1"
+  fi
+}
 
-# Verifica se la versione corrente è inferiore a 4
-if [ "$themethla_version" -lt 4 ]; then
-  echo "La versione corrente di ouitoulia/themethla è inferiore a 4. Eseguo il comando composer require..."
-  composer require ouitoulia/themethla:^4 ouitoulia/exesti:^2 ouitoulia/prosis:^2 ouitoulia/sunchronizo:^3 -W
-fi
+if [ "$stato_config" != enabled ]; then drush -y pm:install config; fi
+printf '\n\n-- Aggiorno le configurazioni di base --\n'
+for module in lexika bibliotheke prosopon themethla exesti; do
+  import_config_dir "$drupal_dir/modules/contrib/$module/config/install"
+  import_config_dir "$drupal_dir/modules/contrib/$module/config/update"
+done
 
-# Aggiorno le configurazioni
-if [ "$stato_config" != "Enabled" ]; then
-  drush -y pm:install config
-fi
-printf "\n\n-- Aggiorno le configurazioni di lexika, bibliotheke, prosopon, themethla ed exesti.\n"
-drush -y config:import --partial --source="${drupal_dir}/modules/contrib/lexika/config/install"
-drush -y config:import --partial --source="${drupal_dir}/modules/contrib/bibliotheke/config/install"
-drush -y config:import --partial --source="${drupal_dir}/modules/contrib/prosopon/config/install"
-drush -y config:import --partial --source="${drupal_dir}/modules/contrib/themethla/config/install"
-drush -y config:import --partial --source="${drupal_dir}/modules/contrib/exesti/config/update"
-
-printf "\n\n-- Aggiorno gli eventuali path obsoleti --------------------------\n"
 drush pathauto:aliases-generate update all
 
-# Aggiorno i moduli migrate
-if [ "$stato_sunchronizo" = "Enabled" ]; then
-  # Se sunchronizo è attivo, disinstallo migrate così disinstalla tutte le dipendenze.
-  drush -y pm:uninstall migrate
-fi
-# In ogni caso installo sunchronizo
-drush -y pm:install sunchronizo
-
-printf "\n\n-- Aggiorno la configurazione di sunchronizo ---------------------\n"
-drush -y config:import --partial --source="${drupal_dir}/modules/contrib/sunchronizo/config/install"
+# Aggiorna le definizioni senza disinstallare migrate e i moduli che ne dipendono.
+if [ "$stato_sunchronizo" != enabled ]; then drush -y pm:install sunchronizo; fi
+import_config_dir "$drupal_dir/modules/contrib/sunchronizo/config/install"
 drush cr
 
-printf "\n\n-- Aggiorno i dati obbligatori -----------------------------------\n"
-drush migrate:import --update taxonomy_common_uuid
-drush migrate:import --update taxonomy_common
-drush migrate:import --update scuola_roles
-drush migrate:import --update main_menu
+printf '\n\n-- Aggiorno i dati obbligatori --\n'
+for migration in taxonomy_common_uuid taxonomy_common scuola_roles main_menu; do
+  drush migrate:import --update "$migration" --execute-dependencies
+done
 
-printf "\n\n-- Aggiorno le configurazioni di prosis e skenografia ------------\n"
-composer require ouitoulia/skenografia:^2 --no-cache
-
-# Aggiorno le configurazioni
-drush -y config:import --partial --source="${drupal_dir}/modules/contrib/prosis/config/install"
-drush -y config:import --partial --source="${drupal_dir}/modules/contrib/prosis/config/update"
-drush -y config:import --partial --source="${drupal_dir}/themes/contrib/skenografia/config/install"
-drush -y config:import --partial --source="${drupal_dir}/themes/contrib/skenografia/config/update"
-
-printf "\n\n-- Aggiorno il database ------------------------------------------\n"
+printf '\n\n-- Aggiorno prosis e skenografia --\n'
+for directory in \
+  "$drupal_dir/modules/contrib/prosis/config/install" \
+  "$drupal_dir/modules/contrib/prosis/config/update" \
+  "$drupal_dir/themes/contrib/skenografia/config/install" \
+  "$drupal_dir/themes/contrib/skenografia/config/update"; do
+  import_config_dir "$directory"
+done
 drush -y updb
-
-printf "\n\n-- Aggiorno le librerie del tema ---------------------------------\n"
-composer require ouitoulia/skenografia-dist:^2 --no-cache
-
-# Cancello la cache
 drush cr
 
-printf "\n\n-- Aggiorno i dati facoltativi -----------------------------------\n"
+printf '\n\n-- Aggiorno i dati facoltativi --\n'
 dati_da_aggiornare="menu_opzionali taxonomy_indirizzi_di_studio_infanzia taxonomy_indirizzi_di_studio_primaria taxonomy_indirizzi_di_studio_secondaria_primo_grado taxonomy_indirizzi_di_studio_secondaria_secondo_grado taxonomy_indirizzi_di_studio_universita taxonomy_indirizzi_di_studio_afam taxonomy_materie_infanzia taxonomy_materie_primaria taxonomy_materie_secondaria_primo_grado taxonomy_materie_secondaria_secondo_grado taxonomy_materie_laboratori"
+sh "$composer_dir/scripts/setup_step04__import_optional_data.sh" "$dati_da_aggiornare"
 
-"${composer_dir}"/scripts/setup_step04__import_optional_data.sh "$dati_da_aggiornare"
-
-printf "\n\n-- Aggiorno il modulo di ricerca ---------------------------------\n"
-drush -y config:import --partial --source="${drupal_dir}/modules/contrib/anazetesis/config/install"
-drush -y config:import --partial --source="${drupal_dir}/modules/contrib/anazetesis/config/optional"
+printf '\n\n-- Aggiorno la ricerca --\n'
+import_config_dir "$drupal_dir/modules/contrib/anazetesis/config/install"
+import_config_dir "$drupal_dir/modules/contrib/anazetesis/config/optional"
 drush cr
 drush cron -y
 
-if [ "$stato_keryx" = "Enabled" ]; then
-  printf "\n\n-- Keryx è installato lo aggiorno --------------------------------\n"
-  drush -y config:import --partial --source="$(drush drupal:directory)/modules/contrib/keryx/config/install/"
-  drush -y config:import --partial --source="$(drush drupal:directory)/modules/contrib/keryx/config/update/"
-  drush migrate:import --update amministrazione_trasparente_obblighi
-  drush migrate:import --update amministrazione_trasparente_categorie
-fi
+printf '\n\n-- Ripristino lo stato dei moduli temporanei --\n'
+if [ "$stato_config" = disabled ]; then drush -y pm:uninstall config; fi
+if [ "$stato_sunchronizo" = disabled ]; then drush -y pm:uninstall sunchronizo; fi
 
-printf "\n\n-- Disattivo i moduli config e sunchronizo se erano disattivati --\n"
-if [ "$stato_config" = "Disabled" ]; then
-  drush -y pm:uninstall config
-fi
-if [ "$stato_sunchronizo" = "Disabled" ]; then
-  drush -y pm:uninstall migrate
-fi
-
-printf "\n\n-- Torno nella cartella da dove è stato lanciato lo script -------\n"
-cd "$current_path" || exit 1
-
-printf "\n\n-- Aggiornamento concluso. --\n\n"
+cd "$current_path"
+printf '\n\n-- Aggiornamento concluso. --\n\n'

@@ -35,22 +35,22 @@
     "drupal/ajax_loader": "^2.1",
     "drupal/entity_reference_display": "^2.0",
     "drupal/paragraphs": ">=1.23",
-    "drupal/core-composer-scaffold": "10.6.*",
-    "drupal/core-project-message": "10.6.*",
-    "drupal/core-recommended": "10.6.*",
+    "drupal/core-composer-scaffold": "11.4.*",
+    "drupal/core-project-message": "11.4.*",
+    "drupal/core-recommended": "11.4.*",
     "drupal/twig_tweak": "^3.4",
     "oomphinc/composer-installers-extender": "^2.0",
-    "ouitoulia/anazetesis": "^2",
-    "ouitoulia/exesti": "^2",
-    "ouitoulia/prosis": "^2",
-    "ouitoulia/skenografia": "^2",
-    "ouitoulia/sunchronizo": "^3",
-    "ouitoulia/themethla": "^5",
+    "ouitoulia/anazetesis": "^3",
+    "ouitoulia/exesti": "^3",
+    "ouitoulia/prosis": "^3",
+    "ouitoulia/skenografia": "^3",
+    "ouitoulia/sunchronizo": "^4",
+    "ouitoulia/themethla": "^6",
     "twig/twig": "^3.29",
     "wikimedia/composer-merge-plugin": "^2.1"
   },
   "require-dev": {
-    "drupal/core-dev": "^10.6"
+    "drupal/core-dev": "11.4.*"
   },
   "conflict": {
     "drupal/drupal": "*"
@@ -68,6 +68,7 @@
       "oomphinc/composer-installers-extender": true,
       "php-http/discovery": true,
       "phpstan/extension-installer": true,
+      "symfony/runtime": true,
       "tbachert/spi": true,
       "wikimedia/composer-merge-plugin": true
     },

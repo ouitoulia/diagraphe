@@ -17,37 +17,156 @@ inoltre, la parte frontend aggiorna la libreria `boostrap-italia` alla versione 
 Una versione demo di test è disponibile a questo indirizzo: https://test.icmarvasivizzone.edu.it/
 
 ## Installazione
-Per installare il CMS Ouitoulía procedi così
+
+Il branch `11.4.x` installa Drupal `11.4.*` e le major dei componenti Ouitoulía
+dedicate a Drupal 11. La linea Drupal 10 rimane nel branch `10.6.x`.
+
+I vincoli diretti del progetto sono:
+
+| Componente | Vincolo |
+| --- | --- |
+| anazetesis | `^3` |
+| exesti | `^3` |
+| prosis | `^3` |
+| skenografia | `^3` |
+| sunchronizo | `^4` |
+| themethla | `^6` |
+
+Themethla richiede a sua volta bibliotheke `^3`, lexika `^4` e prosopon `^5`.
+Keryx non è una dipendenza del progetto e mantiene un flusso separato.
+
+Per installare il CMS Ouitoulía procedi così, in un ambiente compatibile con Drupal 11:
+
 1) Installa il codice:
+
 ```shell
-$ composer create ouitoulia/diagraphe project-name --no-install
+$ composer create-project ouitoulia/diagraphe project-name '11.4.x-dev' --no-install
 $ cd project-name
-$ composer require drush/drush --no-install
+$ composer require 'drush/drush:^13.8' --no-update
 $ composer install
 ```
 2) Configura Drupal eseguendo [setup_step02](scripts/setup_step02__configure_drupal.sh)
 3) Configura Ouitoulía eseguendo [setup_step03](scripts/setup_step03__configure_ouitoulia.sh)
 4) Installa i dati facoltativi (materie, indirizzi di studio, ecc) o il demo eseguendo [setup_step04](scripts/setup_step04__import_optional_data.sh)
 
-Se usi ddev puoi installare tutto con un unico comando, esegui [ddev_installer](scripts/oituolia_ddev_installer.sh)
-```shell
-bash <(curl -s -H "Cache-Control: no-cache" "https://raw.githubusercontent.com/ouitoulia/diagraphe/10.4.x/scripts/oituolia_ddev_installer.sh")
+Con DDEV si può usare [l'installer](scripts/oituolia_ddev_installer.sh), che crea
+un progetto `drupal11` con PHP 8.4 e installa la codebase dal branch `11.4.x`:
+
+```bash
+bash scripts/oituolia_ddev_installer.sh
 ```
 
+Eseguirlo dalla cartella in cui creare il nuovo progetto. L'installer richiede
+il nome del progetto e la password amministrativa, poi propone i dati facoltativi.
+Keryx non viene proposto né installato; il suo percorso di installazione e
+aggiornamento resta separato. Gli script di configurazione e migrazione generali
+si fermano se Keryx risulta già installato o presente nei pacchetti Composer.
+
 ## Aggiornamento
-Per aggiornare un'installazione in ambiente di sviluppo è disponibile 
-[questo script per l'aggiornamento automatico](scripts/utility__upgrade_dev_env.sh)
 
-Lo script è *sperimentale* ed è pensato per le installazioni di sviluppo,
-non è testato per gli ambienti di produzione.
+### Passaggio da Drupal 10.6 a Drupal 11.4
 
-Prima di eseguire lo script di aggiornamento assicurati che sia l'ultima versione 
-disponibile - viene aggiornato in base ai cambiamenti effettuati negli altri moduli -
-quindi prima aggiorna lo script scaricando 
-https://raw.githubusercontent.com/ouitoulia/diagraphe/10.4.x/scripts/utility__upgrade_dev_env.sh ,
-poi eseguilo. Se vuoi fare tutto con un solo comando esegui:
-```shell
-sh <(curl -s -H "Cache-Control: no-cache" "https://raw.githubusercontent.com/ouitoulia/diagraphe/10.4.x/scripts/utility__upgrade_dev_env.sh")
+Provare il passaggio su una copia di test, con backup di database, file e
+configurazione. Eseguire i comandi dalla radice del progetto, nell'ambiente PHP
+del sito; con DDEV si possono usare i prefissi `ddev composer` e `ddev drush`.
+Questa procedura riguarda il flusso base senza Keryx installato.
+
+1. Preparare i vincoli del core senza aggiornare subito i pacchetti:
+
+```bash
+composer require \
+  'drupal/core-composer-scaffold:11.4.*' \
+  'drupal/core-project-message:11.4.*' \
+  'drupal/core-recommended:11.4.*' \
+  --no-update
+```
+
+2. Preparare nello stesso modo i vincoli alle nuove major Ouitoulía:
+
+```bash
+composer require \
+  'ouitoulia/anazetesis:^3' \
+  'ouitoulia/exesti:^3' \
+  'ouitoulia/prosis:^3' \
+  'ouitoulia/skenografia:^3' \
+  'ouitoulia/sunchronizo:^4' \
+  'ouitoulia/themethla:^6' \
+  --no-update
+```
+
+3. Se il progetto richiede `drupal/core-dev`, aggiornare anche quel vincolo:
+
+```bash
+composer require --dev 'drupal/core-dev:11.4.*' --no-update
+```
+
+4. Risolvere insieme i nuovi requisiti aggiornando tutti i pacchetti:
+
+```bash
+composer update -W
+```
+
+La sequenza `composer require ... --no-update` seguita da `composer update -W`
+è stata verificata sull'installazione di test per il passaggio del core a Drupal
+11. L'aggiornamento generale permette di aggiornare anche dipendenze come
+`drupal/migrate_file`, la cui serie 2.x non è compatibile con Drupal 11.
+Sunchronizo 4 richiede già `drupal/migrate_file:^3.0@alpha`: non occorre aggiungerlo
+come requisito diretto del progetto.
+
+5. Aggiornare il database, ricostruire le cache e verificare il sito:
+
+```bash
+drush updb -y
+drush cr
+drush status
+```
+
+Controllare il rapporto di stato e il funzionamento del sito, poi esportare la
+configurazione ed esaminare i diff:
+
+```bash
+drush cex -y
+```
+
+### Aggiornamenti successivi della linea Drupal 11.4
+
+I vincoli `11.4.*` mantengono il core nella linea 11.4; i vincoli `^` dei
+componenti Ouitoulía mantengono ciascuno nella propria major Drupal 11.
+
+```bash
+composer update -W
+drush updb -y
+drush cr
+```
+
+### Aggiornamento automatico dell'ambiente di sviluppo
+
+Lo [script di aggiornamento](scripts/utility__upgrade_dev_env.sh) applica i vincoli
+di questa linea, aggiorna software, database, configurazioni e dati. Supporta
+installazioni Drupal `10.6.*` e `11.4.*`, con PHP 8.3 o successivo; richiede la
+conferma interattiva prima di modificare il progetto. Non è una procedura di
+aggiornamento per la produzione.
+
+```bash
+sh scripts/utility__upgrade_dev_env.sh
+```
+
+Con DDEV:
+
+```bash
+ddev exec sh scripts/utility__upgrade_dev_env.sh
+```
+
+Lo script esclude Keryx e interrompe il processo prima delle modifiche se lo trova
+abilitato in Drupal o presente nei pacchetti Composer. Aggiorna anche la libreria
+`ouitoulia/skenografia-dist` alla major 3, senza disinstallare il framework Migrate.
+
+### Verifica degli script
+
+I test usano comandi simulati: non avviano DDEV e non modificano siti o database.
+
+```bash
+python3 -m unittest discover -s tests -v
 ```
 
 ## Immagine Docker
