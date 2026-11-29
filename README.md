@@ -55,6 +55,12 @@ un progetto `drupal11` con PHP 8.4 e installa la codebase dal branch `11.4.x`:
 bash scripts/oituolia_ddev_installer.sh
 ```
 
+In alternativa, si può avviare lo script remoto senza clonare il repository:
+
+```bash
+bash <(curl -s -H "Cache-Control: no-cache" "https://raw.githubusercontent.com/ouitoulia/diagraphe/11.4.x/scripts/oituolia_ddev_installer.sh")
+```
+
 Eseguirlo dalla cartella in cui creare il nuovo progetto. L'installer richiede
 il nome del progetto e la password amministrativa, poi propone i dati facoltativi.
 
