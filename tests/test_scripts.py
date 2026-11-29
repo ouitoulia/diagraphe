@@ -144,7 +144,7 @@ class ScriptTests(unittest.TestCase):
                                      ['migrate:import', '--update', 'taxonomy_materie_primaria', '--execute-dependencies']])
 
     def test_setup_scripts_refuse_keryx_without_modifications(self):
-        for script in ['setup_step03__configure_ouitoulia.sh', 'setup_step04__import_optional_data.sh']:
+        for script in ['setup_step03__configure_ouitoulia.sh']:
             for scenario in [dict(TEST_ENABLED='node\nkeryx'), dict(TEST_KERYX_PACKAGE='1')]:
                 with self.subTest(script=script, scenario=scenario):
                     self.log.unlink(missing_ok=True)
@@ -152,10 +152,53 @@ class ScriptTests(unittest.TestCase):
                     self.assertNotEqual(result.returncode, 0)
                     self.assertFalse(any(name == 'drush' and ('pm:install' in args or 'migrate:import' in args) for name, args in self.commands()))
 
-    def test_initial_setup_never_installs_keryx(self):
-        self.assert_success(self.execute('setup_step03__configure_ouitoulia.sh', answers=''))
-        self.assertFalse(any(name == 'composer' and args[:1] == ['require'] for name, args in self.commands()))
-        self.assertFalse(any('keryx' in args for name, args in self.commands() if name == 'drush'))
+    def test_initial_setup_defaults_to_no_keryx(self):
+        for answers in ['', '\n', 'no\n']:
+            with self.subTest(answers=answers):
+                self.log.unlink(missing_ok=True)
+                self.assert_success(self.execute('setup_step03__configure_ouitoulia.sh', answers=answers))
+                self.assertFalse(any(name == 'composer' and 'require' in args for name, args in self.commands()))
+                self.assertFalse(any('keryx' in args for name, args in self.commands() if name == 'drush'))
+
+    def test_initial_setup_installs_keryx_2_only_after_confirmation(self):
+        for answer in ['si', 'yes', 's', 'y']:
+            with self.subTest(answer=answer):
+                self.log.unlink(missing_ok=True)
+                self.assert_success(self.execute('setup_step03__configure_ouitoulia.sh', answers=answer + '\n'))
+                commands = self.commands()
+                expected = [
+                    ['drush', ['-y', 'pm:install', 'anazetesis']],
+                    ['composer', ['--no-interaction', 'require', 'ouitoulia/keryx:^2']],
+                    ['drush', ['-y', 'pm:install', 'keryx']],
+                    ['drush', ['-y', 'config:import', '--partial', '--source=' + str(self.project / 'web/modules/contrib/keryx/config/update') + '/']],
+                    ['drush', ['migrate:import', 'amministrazione_trasparente_obblighi', '--execute-dependencies']],
+                    ['drush', ['migrate:import', 'amministrazione_trasparente_categorie', '--execute-dependencies']],
+                    ['drush', ['-y', 'pm:uninstall', 'config']],
+                ]
+                positions = [commands.index(command) for command in expected]
+                self.assertEqual(positions, sorted(positions))
+
+    def test_keryx_installation_failure_stops_following_steps(self):
+        for failure, forbidden in [
+                ('composer --no-interaction require', ['-y', 'pm:install', 'keryx']),
+                ('pm:install keryx', ['migrate:import', 'amministrazione_trasparente_obblighi', '--execute-dependencies']),
+                ('keryx/config/update', ['migrate:import', 'amministrazione_trasparente_obblighi', '--execute-dependencies'])]:
+            with self.subTest(failure=failure):
+                self.log.unlink(missing_ok=True)
+                result = self.execute('setup_step03__configure_ouitoulia.sh', answers='si\n', TEST_FAIL=failure)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn(['drush', forbidden], self.commands())
+
+    def test_optional_demo_runs_with_and_without_keryx_only_on_confirmation(self):
+        for enabled in ['node', 'node\nkeryx']:
+            for answer in ['si\n', '\n', 'no\n']:
+                with self.subTest(enabled=enabled, answer=answer):
+                    self.log.unlink(missing_ok=True)
+                    result = self.execute('setup_step04__import_optional_data.sh', 'demo',
+                                          answers=answer, TEST_ENABLED=enabled, TEST_KERYX_PACKAGE='1')
+                    self.assert_success(result)
+                    migrations = [args for name, args in self.commands() if name == 'drush' and 'migrate:import' in args]
+                    self.assertEqual(migrations, [['migrate:import', '--update', '--all', '--execute-dependencies']] if answer == 'si\n' else [])
 
     def test_image_styles_install_before_bibliotheke_and_failure_stops_setup(self):
         script = 'setup_step03__configure_ouitoulia.sh'

@@ -88,6 +88,19 @@ drush php:eval '
 '
 drush -y pm:install anazetesis
 
-printf "\n\n-- Keryx è escluso: installazione e aggiornamenti sono separati. --\n"
+printf "\n\n-- Amministrazione trasparente ed Albo -------------------------\n"
+printf "\nVuoi installare Albo e Amministrazione trasparente? [si/no] (no): "
+read -r installa_at_ed_albo || installa_at_ed_albo=no
+installa_at_ed_albo=${installa_at_ed_albo:-no}
+
+case $installa_at_ed_albo in
+  si|yes|s|y)
+    composer --no-interaction require 'ouitoulia/keryx:^2'
+    drush -y pm:install keryx
+    drush -y config:import --partial --source="$(drush drupal:directory)/modules/contrib/keryx/config/update/"
+    drush migrate:import amministrazione_trasparente_obblighi --execute-dependencies
+    drush migrate:import amministrazione_trasparente_categorie --execute-dependencies
+    ;;
+esac
 
 drush -y pm:uninstall config

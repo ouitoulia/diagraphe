@@ -65,8 +65,11 @@ Eseguirlo dalla cartella in cui creare il nuovo progetto. L'installer richiede
 il nome del progetto e la password amministrativa, poi propone i dati facoltativi.
 
 Il modulo `keryx` (Albo e Amministrazione trasparente) è facoltativo e non viene
-installato automaticamente. Dopo aver completato l'installazione generale e
-l'importazione dei dati, si può installare separatamente la versione per Drupal 11:
+installato automaticamente: lo script 03 propone la versione `^2`, con risposta
+predefinita **no**. Rispondendo sì, installa anche le configurazioni e le tassonomie
+obbligatorie del modulo. Lo script 04 propone poi il demo, che comprende tutte le
+migrazioni disponibili, incluse quelle di keryx se installato.
+Per aggiungere manualmente il codice e abilitare il modulo:
 
 ```bash
 composer require 'ouitoulia/keryx:^2'
