@@ -15,7 +15,7 @@
 #
 ################################################################################
 
-# Linea Drupal 11.4: aggiornamento da Drupal 10.6 oppure della linea 11.4.
+# Aggiornamento a Drupal 11.5 da 10.6, 11.4 o 11.5.
 set -eu
 
 for tool in composer drush php; do
@@ -36,8 +36,8 @@ cd "$composer_dir"
 drupal_version=$(drush status --field=drupal-version)
 case "$drupal_version" in
   *-*) printf 'Lo script richiede un core stabile; versione rilevata: %s. Pianificare separatamente il riallineamento dalle versioni dev o prerelease.\n' "$drupal_version" >&2; exit 1 ;;
-  10.6.*|11.4.*) ;;
-  *) printf 'Questo script supporta Drupal 10.6 e 11.4; versione rilevata: %s\n' "$drupal_version" >&2; exit 1 ;;
+  10.6.*|11.4.*|11.5.*) ;;
+  *) printf 'Questo script supporta Drupal 10.6, 11.4 e 11.5; versione rilevata: %s\n' "$drupal_version" >&2; exit 1 ;;
 esac
 
 enabled_modules=$(drush pm:list --type=module --status=enabled --field=name)
@@ -56,11 +56,11 @@ printf '\nSei sicuro di voler eseguire lo script? Inserisci la stringa mostrata 
 read -r user_input
 [ "$user_input" = "$random_string" ] || { printf 'La stringa non corrisponde. Non faccio nulla ed esco.\n'; exit 1; }
 
-printf '\n\n-- Preparo i vincoli Drupal 11.4 e le nuove major Ouitoulía --\n'
+printf '\n\n-- Preparo i vincoli Drupal 11.5 e le nuove major Ouitoulía --\n'
 composer require \
-  'drupal/core-composer-scaffold:11.4.*@stable' \
-  'drupal/core-project-message:11.4.*@stable' \
-  'drupal/core-recommended:11.4.*@stable' \
+  'drupal/core-composer-scaffold:11.5.*@stable' \
+  'drupal/core-project-message:11.5.*@stable' \
+  'drupal/core-recommended:11.5.*@stable' \
   --no-update
 composer require \
   'drush/drush:^13.8' \
@@ -72,7 +72,7 @@ composer require \
   'ouitoulia/themethla:^6' \
   --no-update
 if php -r '$p = json_decode(file_get_contents("composer.json"), true, 512, JSON_THROW_ON_ERROR); exit(isset($p["require-dev"]["drupal/core-dev"]) ? 0 : 1);'; then
-  composer require --dev 'drupal/core-dev:11.4.*@stable' --no-update
+  composer require --dev 'drupal/core-dev:11.5.*@stable' --no-update
 fi
 
 printf '\n\n-- Aggiorno il software e le librerie del tema --\n'

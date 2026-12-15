@@ -18,7 +18,7 @@ Una versione demo di test è disponibile a questo indirizzo: https://test.icmarv
 
 ## Installazione
 
-Il branch `11.4.x` installa le versioni stabili di Drupal `11.4.*` e le major dei componenti Ouitoulía
+Il branch `11.5.x` installa le versioni stabili di Drupal `11.5.*` e le major dei componenti Ouitoulía
 dedicate a Drupal 11. La linea Drupal 10 rimane nel branch `10.6.x`.
 
 I vincoli diretti del progetto sono:
@@ -39,7 +39,7 @@ Per installare il CMS Ouitoulía procedi così, in un ambiente compatibile con D
 1) Installa il codice:
 
 ```shell
-$ composer create-project ouitoulia/diagraphe project-name '11.4.x-dev' --no-install
+$ composer create-project ouitoulia/diagraphe project-name '11.5.x-dev' --no-install
 $ cd project-name
 $ composer require 'drush/drush:^13.8' --no-update
 $ composer install
@@ -49,7 +49,7 @@ $ composer install
 4) Installa i dati facoltativi (materie, indirizzi di studio, ecc) o il demo eseguendo [setup_step04](scripts/setup_step04__import_optional_data.sh)
 
 Con DDEV si può usare [l'installer](scripts/oituolia_ddev_installer.sh), che crea
-un progetto `drupal11` con PHP 8.4 e installa la codebase dal branch `11.4.x`:
+un progetto `drupal11` con PHP 8.4 e installa la codebase dal branch `11.5.x`:
 
 ```bash
 bash scripts/oituolia_ddev_installer.sh
@@ -58,7 +58,7 @@ bash scripts/oituolia_ddev_installer.sh
 In alternativa, si può avviare lo script remoto senza clonare il repository:
 
 ```bash
-bash <(curl -s -H "Cache-Control: no-cache" "https://raw.githubusercontent.com/ouitoulia/diagraphe/11.4.x/scripts/oituolia_ddev_installer.sh")
+bash <(curl -s -H "Cache-Control: no-cache" "https://raw.githubusercontent.com/ouitoulia/diagraphe/11.5.x/scripts/oituolia_ddev_installer.sh")
 ```
 
 Eseguirlo dalla cartella in cui creare il nuovo progetto. L'installer richiede
@@ -79,11 +79,14 @@ drush cr
 
 ## Aggiornamento
 
-### Passaggio da Drupal 10.6 a Drupal 11.4
+### Passaggio da Drupal 10.6 o 11.4 a Drupal 11.5
 
 Provare il passaggio su una copia di test, con backup di database, file e
 configurazione. Eseguire i comandi dalla radice del progetto, nell'ambiente PHP
 del sito; con DDEV si possono usare i prefissi `ddev composer` e `ddev drush`.
+
+Se si parte da Drupal 11.4 con le major Ouitoulía e gli asset già aggiornati,
+saltare i passaggi 2 e 5.
 
 1. Preparare i vincoli del core senza aggiornare subito i pacchetti.
    Il suffisso `@stable` esclude le versioni di sviluppo, beta e RC del core,
@@ -91,9 +94,9 @@ del sito; con DDEV si possono usare i prefissi `ddev composer` e `ddev drush`.
 
 ```bash
 composer require \
-  'drupal/core-composer-scaffold:11.4.*@stable' \
-  'drupal/core-project-message:11.4.*@stable' \
-  'drupal/core-recommended:11.4.*@stable' \
+  'drupal/core-composer-scaffold:11.5.*@stable' \
+  'drupal/core-project-message:11.5.*@stable' \
+  'drupal/core-recommended:11.5.*@stable' \
   --no-update
 ```
 
@@ -113,7 +116,7 @@ composer require \
 3. Se il progetto richiede `drupal/core-dev`, aggiornare anche quel vincolo:
 
 ```bash
-composer require --dev 'drupal/core-dev:11.4.*@stable' --no-update
+composer require --dev 'drupal/core-dev:11.5.*@stable' --no-update
 ```
 
 4. Risolvere insieme i nuovi requisiti aggiornando tutti i pacchetti:
@@ -155,9 +158,9 @@ configurazione ed esaminare i diff:
 drush cex -y
 ```
 
-### Aggiornamenti successivi della linea Drupal 11.4
+### Aggiornamenti successivi della linea Drupal 11.5
 
-I vincoli `11.4.*@stable` mantengono il core sulle release stabili della linea 11.4;
+I vincoli `11.5.*@stable` mantengono il core sulle release stabili della linea 11.5;
 i vincoli `^` dei
 componenti Ouitoulía mantengono ciascuno nella propria major Drupal 11.
 
@@ -171,7 +174,7 @@ drush cr
 
 Lo [script di aggiornamento](scripts/utility__upgrade_dev_env.sh) applica i vincoli
 di questa linea, aggiorna software, database, configurazioni e dati. Supporta
-installazioni stabili Drupal `10.6.*` e `11.4.*`, con PHP 8.3 o successivo; richiede la
+installazioni stabili Drupal `10.6.*`, `11.4.*` e `11.5.*`, con PHP 8.3 o successivo; richiede la
 conferma interattiva prima di modificare il progetto. Non è una procedura di
 aggiornamento per la produzione.
 
