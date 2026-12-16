@@ -31,6 +31,8 @@ elif name == 'drush':
         print(os.environ['TEST_WEB'])
     elif args == ['status', '--field=drupal-version']:
         print(os.environ.get('TEST_DRUPAL', '10.6.23'))
+    elif args == ['pm:list', '--type=module', '--field=name']:
+        print(os.environ.get('TEST_AVAILABLE', 'node\ntext'))
     elif args and args[0] == 'pm:list':
         print(os.environ.get('TEST_ENABLED', 'config\nsunchronizo\nnode'))
 elif name == 'ddev':
@@ -233,6 +235,29 @@ class ScriptTests(unittest.TestCase):
         self.assertLess(prerequisites, body)
         self.assertLess(commands.index(['drush', ['-y', 'pm:install', 'node', 'text']]), body)
         self.assertLess(body, target)
+
+    def test_body_provider_before_storage_on_drupal_114_and_115(self):
+        for version, extra in [('11.4', []), ('11.5', ['text_with_summary'])]:
+            with self.subTest(version=version):
+                self.log.unlink(missing_ok=True)
+                modules = ['node', 'text'] + extra
+                self.assert_success(self.execute('setup_step03__configure_ouitoulia.sh',
+                                                 TEST_AVAILABLE='\n'.join(modules)))
+                commands = self.commands()
+                body = next(i for i, (name, args) in enumerate(commands)
+                            if name == 'drush' and args[0] == 'php:eval' and 'node.body' in args[1])
+                self.assertLess(commands.index(['drush', ['-y', 'pm:install'] + modules]), body)
+                if not extra:
+                    self.assertFalse(any('text_with_summary' in args for _, args in commands))
+
+    def test_body_provider_failure_stops_before_storage_creation(self):
+        for failure in ['pm:list --type=module --field=name', 'pm:install node text text_with_summary']:
+            with self.subTest(failure=failure):
+                self.log.unlink(missing_ok=True)
+                result = self.execute('setup_step03__configure_ouitoulia.sh',
+                                      TEST_AVAILABLE='node\ntext\ntext_with_summary', TEST_FAIL=failure)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(any('php:eval' in args for _, args in self.commands()))
 
     def test_themethla_prerequisite_failure_stops_installation(self):
         for failure in ['pm:install bootstrap_italia_paragraph', 'drush php:eval']:

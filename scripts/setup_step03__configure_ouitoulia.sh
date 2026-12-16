@@ -35,7 +35,13 @@ drush -y pm:install bootstrap_italia_paragraph \
           bootstrap_italia_text_editor2
 
 # Il profilo minimal non crea node.body; non sovrascrivere uno storage esistente.
-drush -y pm:install node text
+# Da Drupal 11.5 il provider di node.body va attivato prima di creare lo storage.
+available_modules=$(drush pm:list --type=module --field=name)
+if printf '%s\n' "$available_modules" | grep -qx text_with_summary; then
+  drush -y pm:install node text text_with_summary
+else
+  drush -y pm:install node text
+fi
 drush php:eval '
   if (!\Drupal\field\Entity\FieldStorageConfig::load("node.body")) {
     $path = DRUPAL_ROOT . "/" . \Drupal::service("extension.list.module")->getPath("themethla") . "/config/optional";
